@@ -1,12 +1,88 @@
 package com.urbansys.algorithm.filesystem;
-import com.urbansys.model.Models.*; import java.util.*;
+
+import com.urbansys.model.Models.FileEntry;
+import com.urbansys.model.Models.FileOperation;
+import com.urbansys.model.Models.FileResult;
+import java.util.*;
+
+/** Transactional, in-memory block allocation simulator. Failed operations leave state unchanged. */
 public final class FileSystemEngine {
- public FileResult run(int capacity,List<FileOperation> operations,String allocation){if(capacity<32||capacity>64||operations==null)throw new IllegalArgumentException("Disk capacity must be 32–64 blocks");var map=new LinkedHashMap<Integer,String>();var dir=new LinkedHashMap<String,FileEntry>();var out=new ArrayList<String>();
-  for(FileOperation op:operations){String name=op.name();try{switch(op.action().toLowerCase(Locale.ROOT)){case "create"->{valid(name);if(dir.containsKey(name)||op.size()<=0)throw new IllegalArgumentException("Duplicate name or invalid size");int need=op.size(),idx=-1;var chosen=new ArrayList<Integer>();if(allocation.equalsIgnoreCase("indexed")){idx=firstFree(map,capacity);if(idx<0)throw new IllegalStateException("No free index block");need++;}if(allocation.equalsIgnoreCase("contiguous")){int start=-1,run=0;for(int b=0;b<capacity;b++){if(!map.containsKey(b)){if(run++==0)start=b;if(run==need)break;}else{run=0;start=-1;}}if(run<need)throw new IllegalStateException("No contiguous run of "+need+" blocks");for(int b=start;b<start+need;b++)chosen.add(b);}else{for(int b=0;b<capacity&&chosen.size()<need;b++)if(!map.containsKey(b))chosen.add(b);if(chosen.size()<need)throw new IllegalStateException("Insufficient free blocks");idx=chosen.remove(0);}for(int b:chosen)map.put(b,name);if(idx>=0)map.put(idx,name+" [index]");dir.put(name,new FileEntry(name,op.size(),allocation,List.copyOf(chosen),idx));out.add("Created "+name+" ([0m"+chosen.size()+" data blocks)");}
-   case "read"->{if(!dir.containsKey(name))throw new IllegalStateException("File not found");out.add("Read "+name+" from "+dir.get(name).blocks().size()+" blocks");}
-   case "append"->{FileEntry f=dir.get(name);if(f==null||op.size()<=0)throw new IllegalStateException("Missing file or invalid append size");int add=op.size();var extra=new ArrayList<Integer>();if(allocation.equalsIgnoreCase("contiguous")){List<Integer> old=f.blocks();int start=old.isEmpty()?0:old.getLast()+1;while(extra.size()<add&&start+extra.size()<capacity&&!map.containsKey(start+extra.size()))extra.add(start+extra.size());if(extra.size()<add)throw new IllegalStateException("Adjacent blocks unavailable; contiguous append cannot relocate");}else for(int b=0;b<capacity&&extra.size()<add;b++)if(!map.containsKey(b))extra.add(b);if(extra.size()<add)throw new IllegalStateException("Insufficient free blocks");for(int b:extra)map.put(b,name);var all=new ArrayList<>(f.blocks());all.addAll(extra);dir.put(name,new FileEntry(name,f.size()+add,allocation,List.copyOf(all),f.indexBlock()));out.add("Appended "+add+" blocks to "+name);}
-   case "delete"->{FileEntry f=dir.remove(name);if(f==null)throw new IllegalStateException("File not found");f.blocks().forEach(map::remove);if(f.indexBlock()!=null)map.remove(f.indexBlock());out.add("Deleted "+name);}
-   default->throw new IllegalArgumentException("Unknown operation: "+op.action());}}catch(RuntimeException e){out.add("Failed "+op.action()+" "+name+": "+e.getMessage());}}
-  var bits=new ArrayList<Boolean>();for(int i=0;i<capacity;i++)bits.add(map.containsKey(i));return new FileResult(capacity,Map.copyOf(map),Map.copyOf(dir),List.copyOf(out),List.copyOf(bits));}
- private static int firstFree(Map<Integer,String> m,int cap){for(int i=0;i<cap;i++)if(!m.containsKey(i))return i;return -1;} private static void valid(String n){if(n==null||!n.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}"))throw new IllegalArgumentException("Invalid file name");}
+    public FileResult run(int capacity, List<FileOperation> operations, String allocation) {
+        if (capacity < 32 || capacity > 64 || operations == null || allocation == null || operations.stream().anyMatch(Objects::isNull))
+            throw new IllegalArgumentException("Disk capacity must be 32–64 blocks with valid operations");
+        String policy = allocation.toLowerCase(Locale.ROOT);
+        if (!Set.of("contiguous", "indexed").contains(policy)) throw new IllegalArgumentException("Allocation must be contiguous or indexed");
+        var blocks = new LinkedHashMap<Integer,String>();
+        var directory = new LinkedHashMap<String,FileEntry>();
+        var outcomes = new ArrayList<String>();
+        for (FileOperation op : operations) {
+            String name = op.name();
+            try {
+                if (op.action() == null) throw new IllegalArgumentException("Operation action is required");
+                switch (op.action().toLowerCase(Locale.ROOT)) {
+                    case "create" -> create(capacity, policy, op, blocks, directory);
+                    case "read" -> { FileEntry file = directory.get(name); if (file == null) throw new IllegalStateException("File not found"); }
+                    case "append" -> append(capacity, policy, op, blocks, directory);
+                    case "delete" -> delete(name, blocks, directory);
+                    default -> throw new IllegalArgumentException("Unknown operation: " + op.action());
+                }
+                outcomes.add(switch (op.action().toLowerCase(Locale.ROOT)) {
+                    case "create" -> "Created " + name;
+                    case "read" -> "Read " + name + " from " + directory.get(name).blocks().size() + " blocks";
+                    case "append" -> "Appended " + op.size() + " blocks to " + name;
+                    default -> "Deleted " + name;
+                });
+            } catch (RuntimeException e) { outcomes.add("Failed " + op.action() + " " + name + ": " + e.getMessage()); }
+        }
+        var bitVector = new ArrayList<Boolean>(); for (int b = 0; b < capacity; b++) bitVector.add(blocks.containsKey(b));
+        return new FileResult(capacity, Map.copyOf(blocks), Map.copyOf(directory), List.copyOf(outcomes), List.copyOf(bitVector));
+    }
+
+    private static void create(int capacity, String policy, FileOperation op, Map<Integer,String> blocks, Map<String,FileEntry> directory) {
+        String name = op.name(); validateName(name);
+        if (directory.containsKey(name)) throw new IllegalArgumentException("Duplicate file name");
+        if (op.size() <= 0) throw new IllegalArgumentException("File size must be positive");
+        int index = -1, dataBlocks = op.size(); var chosen = new ArrayList<Integer>();
+        if (policy.equals("contiguous")) {
+            int start = -1, run = 0;
+            for (int b = 0; b < capacity; b++) {
+                if (!blocks.containsKey(b)) { if (run == 0) start = b; run++; if (run == dataBlocks) break; }
+                else { start = -1; run = 0; }
+            }
+            if (run < dataBlocks) throw new IllegalStateException("No contiguous run of " + dataBlocks + " blocks");
+            for (int b = start; b < start + dataBlocks; b++) chosen.add(b);
+        } else {
+            for (int b = 0; b < capacity && chosen.size() < dataBlocks + 1; b++) if (!blocks.containsKey(b)) chosen.add(b);
+            if (chosen.size() < dataBlocks + 1) throw new IllegalStateException("Insufficient free blocks for data and index");
+            index = chosen.removeFirst();
+        }
+        for (int b : chosen) blocks.put(b, name);
+        if (index >= 0) blocks.put(index, name + " [index]");
+        directory.put(name, new FileEntry(name, op.size(), policy, List.copyOf(chosen), index));
+    }
+
+    private static void append(int capacity, String policy, FileOperation op, Map<Integer,String> blocks, Map<String,FileEntry> directory) {
+        FileEntry file = directory.get(op.name());
+        if (file == null) throw new IllegalStateException("File not found");
+        if (op.size() <= 0) throw new IllegalArgumentException("Append size must be positive");
+        var extra = new ArrayList<Integer>();
+        if (policy.equals("contiguous")) {
+            int start = file.blocks().getLast() + 1;
+            while (extra.size() < op.size() && start + extra.size() < capacity && !blocks.containsKey(start + extra.size())) extra.add(start + extra.size());
+            if (extra.size() < op.size()) throw new IllegalStateException("Adjacent blocks unavailable; contiguous append cannot relocate");
+        } else {
+            for (int b = 0; b < capacity && extra.size() < op.size(); b++) if (!blocks.containsKey(b)) extra.add(b);
+            if (extra.size() < op.size()) throw new IllegalStateException("Insufficient free data blocks");
+        }
+        for (int b : extra) blocks.put(b, file.name());
+        var all = new ArrayList<>(file.blocks()); all.addAll(extra);
+        directory.put(file.name(), new FileEntry(file.name(), file.size() + op.size(), policy, List.copyOf(all), file.indexBlock()));
+    }
+    private static void delete(String name, Map<Integer,String> blocks, Map<String,FileEntry> directory) {
+        FileEntry file = directory.remove(name); if (file == null) throw new IllegalStateException("File not found");
+        file.blocks().forEach(blocks::remove); if (file.indexBlock() != null) blocks.remove(file.indexBlock());
+    }
+    private static void validateName(String name) {
+        if (name == null || !name.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")) throw new IllegalArgumentException("Invalid file name");
+    }
 }

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=UrbanSys
+Comment=Smart Traffic Station Resource Manager Simulator
+Exec=urbansys
+Icon=urbansys
+Terminal=false
+Type=Application
+Categories=Education;Development;

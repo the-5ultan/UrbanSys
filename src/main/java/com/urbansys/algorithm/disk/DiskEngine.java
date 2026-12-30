@@ -1,13 +1,85 @@
 package com.urbansys.algorithm.disk;
-import com.urbansys.model.Models.*; import java.util.*;
+
+import com.urbansys.model.Models.DiskSchedule;
+import com.urbansys.model.Models.Request;
+import java.util.*;
+
+/** Deterministic disk schedulers. The returned path includes the start cylinder and physical travel points. */
 public final class DiskEngine {
- public DiskSchedule run(int size,int head,int direction,List<Request> requests,String algorithm){if(size<200||size>1000||head<0||head>=size||requests==null||requests.stream().anyMatch(r->r.cylinder()>=size))throw new IllegalArgumentException("Invalid disk size, head or request");String a=algorithm.toUpperCase(Locale.ROOT);var q=new ArrayList<>(requests);var path=new ArrayList<Integer>();path.add(head);int pos=head,urgentIndex=-1,before=0;
-  if(a.equals("FCFS")){for(Request r:q)pos=visit(path,pos,r.cylinder());}else if(a.equals("SSTF")){while(!q.isEmpty()){final int current=pos;Request r=q.stream().min(Comparator.comparingInt(x->Math.abs(x.cylinder()-current))).orElseThrow();q.remove(r);pos=visit(path,pos,r.cylinder());}}else {var lo=new ArrayList<Request>();var hi=new ArrayList<Request>();for(Request r:q)(r.cylinder()<head?lo:hi).add(r);lo.sort(Comparator.comparingInt(Request::cylinder));hi.sort(Comparator.comparingInt(Request::cylinder));boolean up=direction>=0;
-   switch(a){case "SCAN"->{var first=up?hi:rev(lo);var second=up?rev(lo):hi;for(Request r:first)pos=visit(path,pos,r.cylinder());int edge=up?size-1:0;pos=visit(path,pos,edge);for(Request r:second)pos=visit(path,pos,r.cylinder());}
-    case "C-SCAN"->{for(Request r:up?hi:rev(lo))pos=visit(path,pos,r.cylinder());pos=visit(path,pos,up?size-1:0);pos=visit(path,pos,up?0:size-1);for(Request r:up?lo:rev(hi))pos=visit(path,pos,r.cylinder());}
-    case "LOOK"->{for(Request r:up?hi:rev(lo))pos=visit(path,pos,r.cylinder());for(Request r:up?rev(lo):hi)pos=visit(path,pos,r.cylinder());}
-    case "C-LOOK"->{var first=up?hi:rev(lo);for(Request r:first)pos=visit(path,pos,r.cylinder());var other=up?lo:hi;if(!other.isEmpty()){pos=visit(path,pos,up?other.getFirst().cylinder():other.getLast().cylinder());for(Request r:up?lo:rev(hi))pos=visit(path,pos,r.cylinder());}}
-    default->throw new IllegalArgumentException("Unknown disk algorithm: "+algorithm);}}
-  int movement=0;for(int i=1;i<path.size();i++)movement+=Math.abs(path.get(i)-path.get(i-1));int urgent=-1,spent=0;for(int i=1;i<path.size();i++){for(int j=0;j<requests.size();j++)if(requests.get(j).urgent()&&requests.get(j).cylinder()==path.get(i)){urgent=i;break;}if(urgent>=0)break;spent+=Math.abs(path.get(i)-path.get(i-1));}return new DiskSchedule(algorithm,List.copyOf(path),requests.size(),movement,urgent<0?-1:urgent,urgent<0?-1:spent);}
- private static List<Request> rev(List<Request> x){var y=new ArrayList<>(x);Collections.reverse(y);return y;}private static int visit(List<Integer> p,int old,int next){p.add(next);return next;}
+    public DiskSchedule run(int size, int head, int direction, List<Request> requests, String algorithm) {
+        if (size < 200 || size > 1000 || head < 0 || head >= size || requests == null
+                || requests.stream().anyMatch(r -> r == null || r.cylinder() >= size)) {
+            throw new IllegalArgumentException("Invalid disk size, head or request");
+        }
+        if (direction != -1 && direction != 1) throw new IllegalArgumentException("Direction must be -1 or 1");
+        if (algorithm == null) throw new IllegalArgumentException("Algorithm is required");
+        String a = algorithm.toUpperCase(Locale.ROOT);
+        var path = new ArrayList<Integer>(); path.add(head);
+        var served = new ArrayList<Request>();
+        var servedPathIndices = new ArrayList<Integer>();
+        var queue = new ArrayList<>(requests);
+        int pos = head;
+        if (queue.isEmpty() && !List.of("FCFS", "SSTF", "SCAN", "C-SCAN", "LOOK", "C-LOOK").contains(a))
+            throw new IllegalArgumentException("Unknown disk algorithm: " + algorithm);
+        if (queue.isEmpty()) return new DiskSchedule(algorithm, List.copyOf(path), 0, 0, -1, -1, -1);
+        switch (a) {
+            case "FCFS" -> { pos = serve(path, served, servedPathIndices, pos, queue); }
+            case "SSTF" -> { while (!queue.isEmpty()) { final int at = pos;
+                Request r = queue.stream().min(Comparator.comparingInt(x -> Math.abs(x.cylinder() - at))).orElseThrow();
+                queue.remove(r); pos = serveOne(path, served, servedPathIndices, pos, r);
+            } }
+            case "SCAN", "C-SCAN", "LOOK", "C-LOOK" -> {
+                var low = new ArrayList<Request>(); var high = new ArrayList<Request>();
+                for (Request r : queue) (r.cylinder() < head ? low : high).add(r);
+                low.sort(Comparator.comparingInt(Request::cylinder)); high.sort(Comparator.comparingInt(Request::cylinder));
+                boolean up = direction > 0;
+                switch (a) {
+                    case "SCAN" -> {
+                        pos = serve(path, served, servedPathIndices, pos, up ? high : reverse(low));
+                        pos = move(path, pos, up ? size - 1 : 0);
+                        pos = serve(path, served, servedPathIndices, pos, up ? reverse(low) : high);
+                    }
+                    case "C-SCAN" -> {
+                        pos = serve(path, served, servedPathIndices, pos, up ? high : reverse(low));
+                        pos = move(path, pos, up ? size - 1 : 0);
+                        pos = move(path, pos, up ? 0 : size - 1);
+                        pos = serve(path, served, servedPathIndices, pos, up ? low : reverse(high));
+                    }
+                    case "LOOK" -> {
+                        pos = serve(path, served, servedPathIndices, pos, up ? high : reverse(low));
+                        pos = serve(path, served, servedPathIndices, pos, up ? reverse(low) : high);
+                    }
+                    case "C-LOOK" -> {
+                        List<Request> first = up ? high : reverse(low), second = up ? low : reverse(high);
+                        pos = serve(path, served, servedPathIndices, pos, first);
+                        if (!second.isEmpty()) pos = move(path, pos, second.getFirst().cylinder());
+                        pos = serve(path, served, servedPathIndices, pos, second);
+                    }
+                }
+            }
+            default -> throw new IllegalArgumentException("Unknown disk algorithm: " + algorithm);
+        }
+        int movement = distance(path, path.size());
+        int urgentPosition = -1, urgentPathIndex = -1, beforeUrgent = -1;
+        for (int i = 0; i < served.size(); i++) if (served.get(i).urgent()) {
+            urgentPosition = i + 1;
+            urgentPathIndex = servedPathIndices.get(i);
+            // The seek to the urgent cylinder is included; boundary/circular travel before it is included too.
+            beforeUrgent = distance(path, servedPathIndices.get(i) + 1);
+            break;
+        }
+        return new DiskSchedule(algorithm, List.copyOf(path), requests.size(), movement, urgentPosition, urgentPathIndex, beforeUrgent);
+    }
+
+    private static int distance(List<Integer> path, int endExclusive) {
+        int sum = 0; for (int i = 1; i < Math.min(endExclusive, path.size()); i++) sum += Math.abs(path.get(i) - path.get(i - 1)); return sum;
+    }
+    private static int serve(List<Integer> path, List<Request> served, List<Integer> indices, int pos, List<Request> requests) {
+        for (Request r : requests) pos = serveOne(path, served, indices, pos, r); return pos;
+    }
+    private static int serveOne(List<Integer> path, List<Request> served, List<Integer> indices, int pos, Request request) {
+        pos = move(path, pos, request.cylinder()); served.add(request); indices.add(path.size() - 1); return pos;
+    }
+    private static int move(List<Integer> path, int from, int to) { path.add(to); return to; }
+    private static List<Request> reverse(List<Request> source) { var copy = new ArrayList<>(source); Collections.reverse(copy); return copy; }
 }
