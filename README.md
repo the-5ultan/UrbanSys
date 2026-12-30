@@ -41,6 +41,6 @@ The JavaFX layer invokes plain Java simulation engines. Algorithms do not depend
 
 ## Verification and limits
 
-There are 12 JUnit test methods with expected results covering all 14 algorithms, key invalid inputs, memory fragmentation, FIFO Belady anomaly, file failure atomicity, index overhead, and disk direction/boundary movement. Python validated dataset JSON and academic minimum counts. Java/JUnit has not run here: the Windows host has no Java/Javac/Maven, `winget` reported no applicable Java 21 installer, and DNS access to `archive.apache.org` is unavailable. CI status must be checked in the repository Actions page after a pushed change. Ubuntu GUI and `.deb` execution are unverified.
+There are 12 JUnit test methods with expected results covering all 14 algorithms, key invalid inputs, memory fragmentation, FIFO Belady anomaly, file failure atomicity, index overhead, and disk direction/boundary movement. GitHub Actions run #3 on Ubuntu 24.04 with Java 21 passed compile, test, package, and jar upload. The Windows host still has no Java/Javac/Maven; `winget` reported no applicable Java 21 installer, and DNS access to `archive.apache.org` is unavailable. Ubuntu GUI and `.deb` execution are unverified.
 
 The FXML resource is currently a shell resource; views are assembled in Java. Imported datasets must match the selected module's JSON shape. File playback, file-operation CSV, PDF export, and comparison-result export are not implemented. See [development status](docs/DEVELOPMENT_STATUS.md) for source-complete versus verified items.

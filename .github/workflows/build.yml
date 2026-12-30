@@ -23,9 +23,15 @@ jobs:
         run: ./mvnw test
       - name: Package application
         run: ./mvnw package
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: success()
         with:
           name: urbansys-jar
           path: target/urbansys-1.0.0.jar
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: junit-reports
+          path: target/surefire-reports/*.xml
+          if-no-files-found: ignore

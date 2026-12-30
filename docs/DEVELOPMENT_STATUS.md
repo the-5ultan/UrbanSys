@@ -27,6 +27,7 @@ Updated 2026-12-30. Status describes source implementation separately from verif
 
 - Python validation checked all four default JSON documents and the minimum dataset counts; the generated PNG header and dimensions were checked.
 - `git diff --check` passed after source changes.
+- GitHub Actions run #3 (`22ef1df`, Ubuntu 24.04, Java 21) passed compile, the 12-test JUnit suite, package, and jar artifact upload. A subsequent workflow update moves artifact upload to v7 and retains Surefire reports.
 - `./mvnw.cmd -version` was attempted. Bootstrap could not resolve `archive.apache.org`; the wrapper now exits with a clear network error.
 - Java/JUnit execution remains unverified: this host is Windows, `java`/`javac`/`mvn` are absent, and both Temurin 21 and Microsoft OpenJDK 21 `winget install` attempts returned `No applicable installer found`.
 - Ubuntu runtime, Xvfb, GitHub Actions, GUI, and `.deb` are not verified from this host.
