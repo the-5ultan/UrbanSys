@@ -7,6 +7,7 @@ import com.urbansys.algorithm.memory.MemoryEngine;
 import com.urbansys.algorithm.paging.PagingEngine;
 import com.urbansys.service.SimulationLogService;
 import com.urbansys.model.Models.*;
+import com.urbansys.model.Models.Process;
 import javafx.application.Application;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -192,7 +193,7 @@ public class UrbanSysApplication extends Application {
     private void saveCsv(List<String[]> rows,String name){String text=String.join(System.lineSeparator(),rows.stream().map(row->String.join(",",Arrays.stream(row).map(UrbanSysApplication::csvCell).toList())).toList());saveText(text,name);}
     private static String csvCell(String value){return "\""+value.replace("\"","\"\"")+"\"";}
     private void log(String module,String algorithm,String message){simulationLogs.record("INFO",module,algorithm,message,UUID.randomUUID().toString());}
-    private void error(Label label,RuntimeException error){label.setText("Input error: "+error.getMessage());label.setStyle("-fx-text-fill:#ff8d8d;");}
+    private void error(Label label,Exception error){label.setText("Input error: "+error.getMessage());label.setStyle("-fx-text-fill:#ff8d8d;");}
     private VBox card(String heading,Node body){VBox box=new VBox(10);box.getStyleClass().add("card");Label label=new Label(heading);label.getStyleClass().add("card-title");box.getChildren().addAll(label,body);return box;}
     private BarChart<String,Number> barChart(String heading){CategoryAxis x=new CategoryAxis();NumberAxis y=new NumberAxis();BarChart<String,Number> chart=new BarChart<>(x,y);chart.setTitle(heading);chart.setAnimated(false);return chart;}
     private HBox metric(String key,String value){return new HBox(8,new Label(key),new Label(value));}
