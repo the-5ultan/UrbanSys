@@ -6,10 +6,10 @@
 
 - Memory allocation: First Fit, Best Fit, Worst Fit; editable hole/process inputs, comparisons, allocation steps, waiting processes, utilization, largest free hole, and external fragmentation.
 - Demand paging: FIFO, LRU, Optimal; editable reference strings, 3/4/5 frames, 4 KB page model, frame history, hit/fault counts, comparisons, and Belady anomaly check.
-- File management: contiguous and indexed allocation; editable create/read/append/delete sequences, disk block grid, directory, bit vector, index block highlighting, and failure explanations.
+- File management: contiguous and indexed allocation; editable create/read/append/delete sequences, disk block grid, directory, bit vector, index block highlighting, failure explanations, and operation-by-operation playback.
 - Disk scheduling: FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK; editable queue, disk size, head, direction, urgent request marker, movement chart, and comparisons.
 - Dashboard and comparison views use real engine runs. Structured JSON logs persist under `~/.urbansys/`; search, clear, and TXT export are available.
-- Module-specific JSON input import, custom input export, and default restoration; JSON and CSV result export for memory, paging, and disk scheduling, plus file-result JSON.
+- Module-specific JSON input import, custom input export, and default restoration; JSON and CSV result export for memory, paging, and disk scheduling, plus file-result JSON and per-operation CSV.
 - Dataset inputs and methodology are in `src/main/resources/datasets/` and `docs/`.
 
 ## Build and run
@@ -41,6 +41,6 @@ The JavaFX layer invokes plain Java simulation engines. Algorithms do not depend
 
 ## Verification and limits
 
-There are 12 JUnit test methods with expected results covering all 14 algorithms, key invalid inputs, memory fragmentation, FIFO Belady anomaly, file failure atomicity, index overhead, and disk direction/boundary movement. GitHub Actions run #3 on Ubuntu 24.04 with Java 21 passed compile, test, package, and jar upload. The Windows host still has no Java/Javac/Maven; `winget` reported no applicable Java 21 installer, and DNS access to `archive.apache.org` is unavailable. Ubuntu GUI and `.deb` execution are unverified.
+There are 12 JUnit test methods with expected results covering all 14 algorithms, key invalid inputs, memory fragmentation, FIFO Belady anomaly, file failure atomicity and history snapshots, index overhead, and disk direction/boundary movement. GitHub Actions run #4 on Ubuntu 24.04 with Java 21 passed compile, test, package, and jar plus Surefire report uploads. The Windows host still has no Java/Javac/Maven; `winget` reported no applicable Java 21 installer, and DNS access to `archive.apache.org` is unavailable. Ubuntu GUI and `.deb` execution are unverified.
 
-The FXML resource is currently a shell resource; views are assembled in Java. Imported datasets must match the selected module's JSON shape. File playback, file-operation CSV, PDF export, and comparison-result export are not implemented. See [development status](docs/DEVELOPMENT_STATUS.md) for source-complete versus verified items.
+The FXML resource is currently a shell resource; views are assembled in Java. Imported datasets must match the selected module's JSON shape. PDF export and comparison-result export are not implemented. See [development status](docs/DEVELOPMENT_STATUS.md) for source-complete versus verified items.

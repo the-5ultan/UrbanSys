@@ -140,12 +140,49 @@ public class UrbanSysApplication extends Application {
     }
 
     private void fileView() {
-        Spinner<Integer> capacity = new Spinner<>(32,64,48); ComboBox<String> policy=combo("contiguous","indexed"); var resultRef=new FileResult[1];
-        TextArea ops=new TextArea(fileOpsText(defaultFileOps()));ops.setPrefRowCount(8); Label status=new Label("Operation sequence: action,name,size per line.");status.setWrapText(true);status.setMaxWidth(Double.MAX_VALUE);FlowPane grid=new FlowPane(6,6); HBox bits=new HBox(3); TableView<FileEntry> directory=new TableView<>();
-        Button run=new Button("Run file operations"); run.setOnAction(e->{try{List<FileOperation> parsed=parseFileOps(ops.getText());FileResult result=files.run(capacity.getValue(),parsed,policy.getValue());resultRef[0]=result;grid.getChildren().clear();bits.getChildren().clear();for(int i=0;i<result.capacity();i++){String owner=result.blocks().get(i);Label block=new Label(String.format("%02d",i));block.setMinSize(36,32);block.setStyle(owner==null?"-fx-background-color:#253448;":"-fx-background-color:"+(owner.endsWith("[index]")?"#d9a441;":"#238a91;")+"-fx-background-radius:5;");block.setTooltip(new Tooltip(owner==null?"Free":owner));grid.getChildren().add(block);Label bit=new Label(result.bitVector().get(i)?"1":"0");bits.getChildren().add(bit);}directory.setItems(FXCollections.observableArrayList(result.directory().values()));status.setText("Free blocks: "+result.freeBlocks()+" / "+result.capacity()+" · "+String.join(" | ",result.outcomes()));log("File system",policy.getValue(),status.getText());}catch(RuntimeException ex){error(status,ex);}});
-        TableColumn<FileEntry,String> name=new TableColumn<>("File");name.setCellValueFactory(x->new javafx.beans.property.SimpleStringProperty(x.getValue().name()));TableColumn<FileEntry,String> location=new TableColumn<>("Data blocks");location.setCellValueFactory(x->new javafx.beans.property.SimpleStringProperty(x.getValue().blocks().toString()));TableColumn<FileEntry,String> index=new TableColumn<>("Index block");index.setCellValueFactory(x->new javafx.beans.property.SimpleStringProperty(String.valueOf(x.getValue().indexBlock())));directory.getColumns().addAll(name,location,index);directory.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        Button export=new Button("Export result JSON");export.setOnAction(e->{if(resultRef[0]!=null)saveJson(resultRef[0],"file-allocation-result.json");});Button importData=new Button("Import JSON");importData.setOnAction(e->importJson(node->{int importedCapacity=node.get("capacity").asInt();List<FileOperation> importedOps=readFileOps(node.get("operations"));files.run(importedCapacity,importedOps,policy.getValue());capacity.getValueFactory().setValue(importedCapacity);ops.setText(fileOpsText(importedOps));},status));Button restore=new Button("Restore defaults");restore.setOnAction(e->{capacity.getValueFactory().setValue(48);ops.setText(fileOpsText(defaultFileOps()));});Button exportInput=new Button("Export inputs");exportInput.setOnAction(e->{try{saveJson(Map.of("capacity",capacity.getValue(),"operations",parseFileOps(ops.getText())),"file-operations-input.json");}catch(RuntimeException ex){error(status,ex);}});
-        content.getChildren().addAll(card("Disk capacity, allocation and operations",new VBox(8, new FlowPane(8,8,capacity,policy,run,importData,restore,exportInput,export),ops,status)), card("Disk block grid · gold blocks are indexed file index blocks",grid),card("Directory",directory),card("Free-space bit vector · 1 = occupied",bits));run.fire();
+        Spinner<Integer> capacity = new Spinner<>(32, 64, 48);
+        ComboBox<String> policy = combo("contiguous", "indexed");
+        var resultRef = new FileResult[1]; var stepRef = new int[]{-1}; var timeline = new Timeline[1];
+        TextArea ops = new TextArea(fileOpsText(defaultFileOps())); ops.setPrefRowCount(8);
+        Label status = new Label("Operation sequence: action,name,size per line."); status.setWrapText(true); status.setMaxWidth(Double.MAX_VALUE);
+        FlowPane grid = new FlowPane(6, 6); HBox bits = new HBox(3); TableView<FileEntry> directory = new TableView<>();
+        TableColumn<FileEntry,String> name = new TableColumn<>("File"); name.setCellValueFactory(x -> new javafx.beans.property.SimpleStringProperty(x.getValue().name()));
+        TableColumn<FileEntry,String> location = new TableColumn<>("Data blocks"); location.setCellValueFactory(x -> new javafx.beans.property.SimpleStringProperty(x.getValue().blocks().toString()));
+        TableColumn<FileEntry,String> index = new TableColumn<>("Index block"); index.setCellValueFactory(x -> new javafx.beans.property.SimpleStringProperty(String.valueOf(x.getValue().indexBlock())));
+        directory.getColumns().addAll(name, location, index); directory.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        Runnable render = () -> {
+            grid.getChildren().clear(); bits.getChildren().clear();
+            FileResult result = resultRef[0]; if (result == null) return;
+            Map<Integer,String> used; Map<String,FileEntry> entries; List<Boolean> vector; String message;
+            if (stepRef[0] < 0) { used = Map.of(); entries = Map.of(); vector = Collections.nCopies(result.capacity(), false); message = "Initial disk · all blocks free."; }
+            else { FileStep step = result.steps().get(stepRef[0]); used = step.blocks(); entries = step.directory(); vector = step.bitVector(); message = "Operation " + (stepRef[0] + 1) + " / " + result.steps().size() + " · " + step.message(); }
+            for (int blockIndex = 0; blockIndex < result.capacity(); blockIndex++) {
+                String owner = used.get(blockIndex); Label block = new Label(String.format("%02d", blockIndex)); block.setMinSize(36, 32);
+                block.setStyle(owner == null ? "-fx-background-color:#253448;" : "-fx-background-color:" + (owner.endsWith("[index]") ? "#d9a441;" : "#238a91;") + "-fx-background-radius:5;");
+                block.setTooltip(new Tooltip(owner == null ? "Free" : owner)); grid.getChildren().add(block); bits.getChildren().add(new Label(vector.get(blockIndex) ? "1" : "0"));
+            }
+            directory.setItems(FXCollections.observableArrayList(entries.values()));
+            long free = vector.stream().filter(occupied -> !occupied).count(); status.setText(message + " · free blocks: " + free + " / " + result.capacity());
+        };
+        Button run = new Button("Run file operations"); run.setOnAction(e -> { try {
+            if (timeline[0] != null) timeline[0].stop(); List<FileOperation> parsed = parseFileOps(ops.getText());
+            resultRef[0] = files.run(capacity.getValue(), parsed, policy.getValue()); stepRef[0] = resultRef[0].steps().size() - 1; render.run(); log("File system", policy.getValue(), status.getText());
+        } catch (RuntimeException ex) { error(status, ex); } });
+        Button previous = new Button("Previous"); previous.setOnAction(e -> { if (resultRef[0] != null && stepRef[0] > -1) { stepRef[0]--; render.run(); } });
+        Button next = new Button("Next"); next.setOnAction(e -> { if (resultRef[0] != null && stepRef[0] + 1 < resultRef[0].steps().size()) { stepRef[0]++; render.run(); } });
+        Slider speed = new Slider(.25, 4, 1); speed.setShowTickLabels(true); speed.setMajorTickUnit(1);
+        Button play = new Button("Play"); play.setOnAction(e -> { if (resultRef[0] == null) return; if (timeline[0] != null) timeline[0].stop(); if (stepRef[0] + 1 >= resultRef[0].steps().size()) stepRef[0] = -1;
+            timeline[0] = new Timeline(new KeyFrame(Duration.seconds(1), event -> { if (stepRef[0] + 1 >= resultRef[0].steps().size()) { timeline[0].stop(); return; } stepRef[0]++; render.run(); })); timeline[0].setCycleCount(Timeline.INDEFINITE); timeline[0].setRate(speed.getValue()); timeline[0].play(); });
+        speed.valueProperty().addListener((o, oldValue, value) -> { if (timeline[0] != null) timeline[0].setRate(value.doubleValue()); });
+        Button pause = new Button("Pause"); pause.setOnAction(e -> { if (timeline[0] != null) timeline[0].pause(); }); Button resume = new Button("Resume"); resume.setOnAction(e -> { if (timeline[0] != null) timeline[0].play(); });
+        Button reset = new Button("Reset"); reset.setOnAction(e -> { if (timeline[0] != null) timeline[0].stop(); stepRef[0] = -1; render.run(); });
+        Button export = new Button("Export result JSON"); export.setOnAction(e -> { if (resultRef[0] != null) saveJson(resultRef[0], "file-allocation-result.json"); });
+        Button csv = new Button("Export operations CSV"); csv.setOnAction(e -> { if (resultRef[0] != null) { var rows = new ArrayList<String[]>(); rows.add(new String[]{"index","action","name","size","succeeded","message"}); for (FileStep step : resultRef[0].steps()) rows.add(new String[]{String.valueOf(step.operationIndex()),step.operation().action(),step.operation().name(),String.valueOf(step.operation().size()),String.valueOf(step.succeeded()),step.message()}); saveCsv(rows,"file-operations-results.csv"); } });
+        Button importData = new Button("Import JSON"); importData.setOnAction(e -> importJson(node -> { int importedCapacity = node.get("capacity").asInt(); List<FileOperation> importedOps = readFileOps(node.get("operations")); files.run(importedCapacity, importedOps, policy.getValue()); capacity.getValueFactory().setValue(importedCapacity); ops.setText(fileOpsText(importedOps)); }, status));
+        Button restore = new Button("Restore defaults"); restore.setOnAction(e -> { capacity.getValueFactory().setValue(48); ops.setText(fileOpsText(defaultFileOps())); });
+        Button exportInput = new Button("Export inputs"); exportInput.setOnAction(e -> { try { saveJson(Map.of("capacity",capacity.getValue(),"operations",parseFileOps(ops.getText())),"file-operations-input.json"); } catch (RuntimeException ex) { error(status,ex); } });
+        content.getChildren().addAll(card("Disk capacity and operations", new VBox(8, new FlowPane(8,8,capacity,policy,run,previous,next,play,pause,resume,reset,new Label("Speed"),speed,importData,restore,exportInput,export,csv),ops,status)),
+                card("Disk block grid · gold blocks are indexed file index blocks",grid), card("Directory",directory), card("Free-space bit vector · 1 = occupied",bits)); run.fire();
     }
 
     private void diskView() {

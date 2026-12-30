@@ -3,6 +3,7 @@ package com.urbansys.algorithm.filesystem;
 import com.urbansys.model.Models.FileEntry;
 import com.urbansys.model.Models.FileOperation;
 import com.urbansys.model.Models.FileResult;
+import com.urbansys.model.Models.FileStep;
 import java.util.*;
 
 /** Transactional, in-memory block allocation simulator. Failed operations leave state unchanged. */
@@ -15,8 +16,10 @@ public final class FileSystemEngine {
         var blocks = new LinkedHashMap<Integer,String>();
         var directory = new LinkedHashMap<String,FileEntry>();
         var outcomes = new ArrayList<String>();
+        var steps = new ArrayList<FileStep>();
         for (FileOperation op : operations) {
             String name = op.name();
+            String outcome; boolean succeeded = true;
             try {
                 if (op.action() == null) throw new IllegalArgumentException("Operation action is required");
                 switch (op.action().toLowerCase(Locale.ROOT)) {
@@ -26,16 +29,19 @@ public final class FileSystemEngine {
                     case "delete" -> delete(name, blocks, directory);
                     default -> throw new IllegalArgumentException("Unknown operation: " + op.action());
                 }
-                outcomes.add(switch (op.action().toLowerCase(Locale.ROOT)) {
+                outcome = switch (op.action().toLowerCase(Locale.ROOT)) {
                     case "create" -> "Created " + name;
                     case "read" -> "Read " + name + " from " + directory.get(name).blocks().size() + " blocks";
                     case "append" -> "Appended " + op.size() + " blocks to " + name;
                     default -> "Deleted " + name;
-                });
-            } catch (RuntimeException e) { outcomes.add("Failed " + op.action() + " " + name + ": " + e.getMessage()); }
+                };
+            } catch (RuntimeException e) { succeeded = false; outcome = "Failed " + op.action() + " " + name + ": " + e.getMessage(); }
+            outcomes.add(outcome);
+            var snapshot = new ArrayList<Boolean>(); for (int b = 0; b < capacity; b++) snapshot.add(blocks.containsKey(b));
+            steps.add(new FileStep(steps.size(), op, succeeded, outcome, Map.copyOf(blocks), Map.copyOf(directory), List.copyOf(snapshot)));
         }
         var bitVector = new ArrayList<Boolean>(); for (int b = 0; b < capacity; b++) bitVector.add(blocks.containsKey(b));
-        return new FileResult(capacity, Map.copyOf(blocks), Map.copyOf(directory), List.copyOf(outcomes), List.copyOf(bitVector));
+        return new FileResult(capacity, Map.copyOf(blocks), Map.copyOf(directory), List.copyOf(outcomes), List.copyOf(bitVector), List.copyOf(steps));
     }
 
     private static void create(int capacity, String policy, FileOperation op, Map<Integer,String> blocks, Map<String,FileEntry> directory) {

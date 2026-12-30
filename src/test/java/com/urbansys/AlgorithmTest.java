@@ -44,6 +44,9 @@ class AlgorithmTest {
         var result = new FileSystemEngine().run(32, List.of(new FileOperation("create","first",2), new FileOperation("create","blocker",1), new FileOperation("append","first",1)), "contiguous");
         assertEquals(29, result.freeBlocks()); assertEquals(2, result.directory().get("first").size()); assertTrue(result.outcomes().get(2).startsWith("Failed"));
         assertEquals("first", result.blocks().get(0)); assertEquals("first", result.blocks().get(1));
+        assertEquals(3, result.steps().size()); assertFalse(result.steps().get(2).succeeded());
+        assertEquals(result.blocks(), result.steps().get(2).blocks());
+        assertEquals(2, result.steps().get(2).directory().get("first").size());
     }
     @Test void indexedAllocationUsesIndexAndDeleteReusesBlocks() {
         var result = new FileSystemEngine().run(32, List.of(new FileOperation("create","camera",3), new FileOperation("delete","camera",0), new FileOperation("create","alerts",2)), "indexed");
