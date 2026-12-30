@@ -1,0 +1,15 @@
+package com.urbansys.model;
+
+import java.util.*;
+
+public final class Models {
+    private Models() {}
+    public record Process(String id, String name, int memoryMb) { public Process { if (id == null || id.isBlank() || name == null || name.isBlank() || memoryMb <= 0) throw new IllegalArgumentException("Process id, name and positive memory are required"); } }
+    public record Allocation(String algorithm, Map<String,Integer> assignedHole, List<String> waiting, int totalMb, int allocatedMb, int largestHoleMb, double utilizationPercent, int externalFragmentationMb) {}
+    public record Paging(String algorithm, int frames, List<Integer> references, int hits, int faults, List<List<Integer>> states) { public double hitRatio(){ return references.isEmpty()?0:(double)hits/references.size(); } }
+    public record FileEntry(String name, int size, String allocation, List<Integer> blocks, Integer indexBlock) {}
+    public record FileOperation(String action, String name, int size) {}
+    public record FileResult(int capacity, Map<Integer,String> blocks, Map<String,FileEntry> directory, List<String> outcomes, List<Boolean> bitVector) { public int freeBlocks(){return (int)bitVector.stream().filter(b->!b).count();} }
+    public record Request(int cylinder, boolean urgent) { public Request { if (cylinder < 0) throw new IllegalArgumentException("Cylinder must be nonnegative"); } }
+    public record DiskSchedule(String algorithm, List<Integer> order, int totalMovement, int urgentPosition, int movementBeforeUrgent) { public double averageMovement(){return order.size()<2?0:(double)totalMovement/(order.size()-1);} }
+}

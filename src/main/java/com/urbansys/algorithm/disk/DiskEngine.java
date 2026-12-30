@@ -1,0 +1,13 @@
+package com.urbansys.algorithm.disk;
+import com.urbansys.model.Models.*; import java.util.*;
+public final class DiskEngine {
+ public DiskSchedule run(int size,int head,int direction,List<Request> requests,String algorithm){if(size<200||size>1000||head<0||head>=size||requests==null||requests.stream().anyMatch(r->r.cylinder()>=size))throw new IllegalArgumentException("Invalid disk size, head or request");String a=algorithm.toUpperCase(Locale.ROOT);var q=new ArrayList<>(requests);var path=new ArrayList<Integer>();path.add(head);int pos=head,urgentIndex=-1,before=0;
+  if(a.equals("FCFS")){for(Request r:q)pos=visit(path,pos,r.cylinder());}else if(a.equals("SSTF")){while(!q.isEmpty()){final int current=pos;Request r=q.stream().min(Comparator.comparingInt(x->Math.abs(x.cylinder()-current))).orElseThrow();q.remove(r);pos=visit(path,pos,r.cylinder());}}else {var lo=new ArrayList<Request>();var hi=new ArrayList<Request>();for(Request r:q)(r.cylinder()<head?lo:hi).add(r);lo.sort(Comparator.comparingInt(Request::cylinder));hi.sort(Comparator.comparingInt(Request::cylinder));boolean up=direction>=0;
+   switch(a){case "SCAN"->{var first=up?hi:rev(lo);var second=up?rev(lo):hi;for(Request r:first)pos=visit(path,pos,r.cylinder());int edge=up?size-1:0;pos=visit(path,pos,edge);for(Request r:second)pos=visit(path,pos,r.cylinder());}
+    case "C-SCAN"->{for(Request r:up?hi:rev(lo))pos=visit(path,pos,r.cylinder());pos=visit(path,pos,up?size-1:0);pos=visit(path,pos,up?0:size-1);for(Request r:up?lo:rev(hi))pos=visit(path,pos,r.cylinder());}
+    case "LOOK"->{for(Request r:up?hi:rev(lo))pos=visit(path,pos,r.cylinder());for(Request r:up?rev(lo):hi)pos=visit(path,pos,r.cylinder());}
+    case "C-LOOK"->{var first=up?hi:rev(lo);for(Request r:first)pos=visit(path,pos,r.cylinder());var other=up?lo:hi;if(!other.isEmpty()){pos=visit(path,pos,up?other.getFirst().cylinder():other.getLast().cylinder());for(Request r:up?lo:rev(hi))pos=visit(path,pos,r.cylinder());}}
+    default->throw new IllegalArgumentException("Unknown disk algorithm: "+algorithm);}}
+  int movement=0;for(int i=1;i<path.size();i++)movement+=Math.abs(path.get(i)-path.get(i-1));int urgent=-1,spent=0;for(int i=1;i<path.size();i++){for(int j=0;j<requests.size();j++)if(requests.get(j).urgent()&&requests.get(j).cylinder()==path.get(i)){urgent=i;break;}if(urgent>=0)break;spent+=Math.abs(path.get(i)-path.get(i-1));}return new DiskSchedule(algorithm,List.copyOf(path),movement,urgent<0?-1:urgent,urgent<0?-1:spent);}
+ private static List<Request> rev(List<Request> x){var y=new ArrayList<>(x);Collections.reverse(y);return y;}private static int visit(List<Integer> p,int old,int next){p.add(next);return next;}
+}
