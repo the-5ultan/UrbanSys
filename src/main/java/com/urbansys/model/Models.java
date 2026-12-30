@@ -11,5 +11,5 @@ public final class Models {
     public record FileOperation(String action, String name, int size) {}
     public record FileResult(int capacity, Map<Integer,String> blocks, Map<String,FileEntry> directory, List<String> outcomes, List<Boolean> bitVector) { public int freeBlocks(){return (int)bitVector.stream().filter(b->!b).count();} }
     public record Request(int cylinder, boolean urgent) { public Request { if (cylinder < 0) throw new IllegalArgumentException("Cylinder must be nonnegative"); } }
-    public record DiskSchedule(String algorithm, List<Integer> order, int totalMovement, int urgentPosition, int movementBeforeUrgent) { public double averageMovement(){return order.size()<2?0:(double)totalMovement/(order.size()-1);} }
+    public record DiskSchedule(String algorithm, List<Integer> order, int requestCount, int totalMovement, int urgentPosition, int movementBeforeUrgent) { public double averageMovement(){return requestCount==0?0:(double)totalMovement/requestCount;} }
 }
