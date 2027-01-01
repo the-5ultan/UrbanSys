@@ -1,11 +1,12 @@
 # Development status
 
-Updated 2026-12-30. Status is separated by source implementation and execution evidence. Commit `f0bc1fb` compiled in Actions; its test step failed. A follow-up test expectation correction is unverified.
+Updated 2026-12-30. Status is separated by source implementation and execution evidence.
 
 ## Implemented and verified
 
 - The original `f50b8b9` source state compiled, passed its 12 JUnit methods, packaged, and uploaded jar plus Surefire reports in Ubuntu 24.04 / Java 21 Actions run #4.
 - Commit `91894d1` passed Ubuntu Java 21 Actions run #5.
+- Commit `83c498e` passed Ubuntu Java 21 Actions run #7: compile, all 19 JUnit methods, Xvfb JavaFX startup smoke test, application jar packaging, `.deb` packaging, and uploads for the jar (66.8 KB), JUnit reports (3.85 KB), and Debian package (25 MB).
 - The project has all 14 algorithm implementations, original datasets, and a JavaFX module shell. Prior CI verified the implementation at its then-current commit, not the changes in this workspace.
 
 ## Implemented but unverified
@@ -23,7 +24,7 @@ Updated 2026-12-30. Status is separated by source implementation and execution e
 - File and memory state playback communicate operation outcomes, but memory visualization shows remaining holes rather than a continuous physical block map.
 - Existing JSON Lines entries from earlier versions have null operation/failure fields after deserialization; new entries write operation, severity, result, and failure reason separately.
 - The dashboard reads the latest run per module after navigation, but does not live-refresh while the dashboard is open. Its comparison charts are based on the original default datasets.
-- Actions run #6 for `f0bc1fb` passed compile and failed in the test step. Source review found a new memory snapshot assertion expected 40 MB as the largest remaining hole although the inputs leave an 80 MB hole; this follow-up corrects the expected value. A rerun is required to confirm all tests.
+- Actions run #6 for `f0bc1fb` passed compile and failed in the test step because a new memory snapshot assertion expected 40 MB as the largest remaining hole although the inputs leave an 80 MB hole. Commit `83c498e` corrects the expectation and run #7 passes.
 - Academic minimum checks cover the bundled JSON constraints in tests, not arbitrary custom dataset sizes or the complete semantic shape of every imported document.
 - Responsive/layout/accessibility and export chooser behavior have not had a full desktop review.
 
@@ -36,7 +37,7 @@ Updated 2026-12-30. Status is separated by source implementation and execution e
 ## Blocked by environment
 
 - Java, `javac`, Maven CLI, and GitHub CLI are not installed or discoverable on this Windows host. Maven wrapper distributions/dependencies are partially cached, but the wrapper's configured Maven distribution is unavailable and bootstrap cannot resolve `archive.apache.org`.
-- No current Java compile, JUnit run, JavaFX startup, Actions run inspection, `.deb` build, install, or Ubuntu desktop execution could be performed locally. The workflow is configured to perform several of these checks after push; its result must be inspected before describing this workspace as verified.
+- No Java compile, JUnit run, JavaFX startup, or `.deb` build could be performed locally. GitHub Actions run #7 verified those build steps. Installing the `.deb` and launching from a native Ubuntu desktop remain unverified.
 
 ## Academic data checks
 
@@ -45,4 +46,4 @@ Bundled datasets have 16 memory holes, 15 processes (including a process larger 
 ## Verification and next steps
 
 - `git diff --check` passed for current changes before final staging.
-- Successful full-build evidence remains run #4 for `f50b8b9`; run #6 (`f0bc1fb`) stopped at tests before Xvfb/package steps. After pushing the correction, inspect the next run for compile, all 19 tests, Xvfb startup, jar, `.deb`, and artifact uploads. If Actions cannot be inspected, repository owner can run `./mvnw clean compile`, `./mvnw clean test`, `./mvnw package`, and `./scripts/package-deb.sh` on Ubuntu 24.04 with JDK 21 and the dependencies in `scripts/ubuntu-setup.sh`.
+- GitHub Actions run #7 completed the compile, tests, Xvfb smoke test, jar build, and `.deb` build. Native install/launch can be checked on Ubuntu 24.04 with `sudo apt install ./packaging/urbansys_1.0.0-1_amd64.deb`, launch from the Education menu, then remove with `sudo apt remove urbansys`. For a clean rebuild, run `./mvnw clean compile`, `./mvnw clean test`, `./mvnw package`, and `./scripts/package-deb.sh`.
