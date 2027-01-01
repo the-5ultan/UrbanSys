@@ -8,8 +8,8 @@
 - Demand paging: FIFO, LRU, Optimal; editable reference strings, 3/4/5 frames, 4 KB page model, frame history, hit/fault counts, comparisons, and Belady anomaly check.
 - File management: contiguous and indexed allocation; editable create/read/append/delete sequences, disk block grid, directory, bit vector, index block highlighting, failure explanations, and operation-by-operation playback.
 - Disk scheduling: FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK; editable queue, disk size, head, direction, urgent request marker, movement chart, and comparisons.
-- Dashboard and comparison views use real engine runs. Structured JSON logs persist under `~/.urbansys/`; search, clear, and TXT export are available.
-- Module-specific JSON input import, custom input export, and default restoration; JSON and CSV result export for memory, paging, and disk scheduling, plus file-result JSON and per-operation CSV.
+- Dashboard and comparison views use real engine runs. Structured JSON Lines logs persist under `~/.urbansys/`; search, severity filtering, clear, and TXT/CSV export are available.
+- Module-specific JSON input import, custom input export, and default restoration; JSON and CSV result export for memory, paging, disk scheduling, and algorithm comparisons, plus file-result JSON and per-operation CSV.
 - Dataset inputs and methodology are in `src/main/resources/datasets/` and `docs/`.
 
 ## Build and run
@@ -33,7 +33,7 @@ The wrapper bootstraps Maven 3.9.9 and dependencies require network on a fresh m
 
 ## Linux package
 
-On Ubuntu with JDK 21 and `jpackage`, run `./scripts/package-deb.sh`. The script creates the original UrbanSys icon and builds a `.deb` with a desktop shortcut under `packaging/`. This package has not yet been executed in this Windows environment.
+On Ubuntu 24.04 with JDK 21, Maven wrapper dependencies, and packaging tools, run `./scripts/ubuntu-setup.sh` then `./scripts/package-deb.sh`. The script creates the original UrbanSys icon and builds a `.deb` with a desktop shortcut under `packaging/`; `jpackage` bundles a Java runtime. Install with `sudo apt install ./packaging/urbansys_1.0.0-1_amd64.deb`, launch UrbanSys from the Education menu, and uninstall with `sudo apt remove urbansys`. Ubuntu packaging and launch still require a successful CI run or native Ubuntu verification.
 
 ## Architecture
 
@@ -43,4 +43,4 @@ The JavaFX layer invokes plain Java simulation engines. Algorithms do not depend
 
 There are 12 JUnit test methods with expected results covering all 14 algorithms, key invalid inputs, memory fragmentation, FIFO Belady anomaly, file failure atomicity and history snapshots, index overhead, and disk direction/boundary movement. GitHub Actions run #4 on Ubuntu 24.04 with Java 21 passed compile, test, package, and jar plus Surefire report uploads. The Windows host still has no Java/Javac/Maven; `winget` reported no applicable Java 21 installer, and DNS access to `archive.apache.org` is unavailable. Ubuntu GUI and `.deb` execution are unverified.
 
-The FXML resource is currently a shell resource; views are assembled in Java. Imported datasets must match the selected module's JSON shape. PDF export and comparison-result export are not implemented. See [development status](docs/DEVELOPMENT_STATUS.md) for source-complete versus verified items.
+The FXML resource is currently a shell resource; views are assembled in Java. Imported datasets must match the selected module's JSON shape. PDF export is not implemented. See [academic requirement traceability](docs/ACADEMIC_TRACEABILITY.md) and [development status](docs/DEVELOPMENT_STATUS.md) for source-complete versus verified items.

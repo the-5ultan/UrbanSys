@@ -1,41 +1,48 @@
 # Development status
 
-Updated 2026-12-30. Status describes source implementation separately from verified execution.
+Updated 2026-12-30. Status is separated by source implementation and execution evidence. Current workspace changes are not yet compiled or tested.
 
-## Completed in source
+## Implemented and verified
 
-- [x] Maven Java 21/JavaFX 21 project and nine-route navigation shell.
-- [x] First Fit, Best Fit, Worst Fit; FIFO, LRU, Optimal; contiguous and indexed; FCFS, SSTF, SCAN, C-SCAN, LOOK, C-LOOK engines.
-- [x] Deterministic engine result records, dataset JSON, original dataset rationale.
-- [x] Expanded JUnit source coverage for each algorithm and core boundary/failure behavior.
-- [x] Interactive memory, page, file, and disk inputs with computed visual results; all four modules have step playback with pause/resume and speed.
-- [x] Dashboard and comparison metrics from engine runs, three comparison charts, local structured JSON logs, TXT export, and JSON/CSV result exports.
-- [x] Original generated PNG application icon, desktop entry source, Ubuntu setup/build/launch/package scripts.
-- [x] Ubuntu build/test workflow and launch/build/package scripts.
-- [x] Verified push of initial commits `72da25f` and `f333636` to `origin/main`.
+- The original `f50b8b9` source state compiled, passed its 12 JUnit methods, packaged, and uploaded jar plus Surefire reports in Ubuntu 24.04 / Java 21 Actions run #4.
+- Prior commits through `91894d1` are pushed to `origin/main`; no CI result after that commit has been verified in this session.
+- The project has all 14 algorithm implementations, original datasets, and a JavaFX module shell. Prior CI verified the implementation at its then-current commit, not the changes in this workspace.
 
-## Partial
+## Implemented but unverified
 
-- [x] Module-specific JSON import, custom input export, and default restoration for memory, paging, files, and disk.
-- [x] File-operation playback and per-operation historical block states, including snapshots after failed operations.
-- [ ] Validate custom dataset academic minima in the UI.
-- [x] File-operation result CSV.
-- [ ] Comparison-result export.
-- [ ] Final UI accessibility/layout review and actual GUI execution.
-- [ ] Ubuntu `.deb` creation and install/run verification.
+- Memory, page, file, and disk screens provide editable inputs, result visualization, playback controls, and module result exports. Memory and page engines retain immutable step states; file snapshots are immutable; disk path retains physical boundary/wrap movement points.
+- Algorithm Comparison computes memory, nine paging, six disk, and two file-allocation comparisons using each module's shared input set. CSV and JSON comparison export controls are implemented.
+- The dashboard now displays each module's latest run when available and reports waiting processes, memory metrics, paging ratios, free blocks, failed file operations, head travel, and urgent position. Charts still show the bundled default dataset comparisons.
+- System Logs provides text search, severity filtering, clear, TXT and CSV export. Failed file operations are recorded as warnings; input/runtime validation errors are recorded as errors.
+- New JUnit source tests cover immutable memory/paging/file/disk result collections, all nine page algorithm/frame configurations, default dataset minimums, and structured log serialization. The suite has 19 test methods in source.
+- CI now configures Xvfb JavaFX startup checking and Ubuntu `.deb` creation/artifact upload. Ubuntu scripts use Noble `t64` GTK and ALSA package names.
 
-## Verification
+## Partially implemented
 
-- Python validation checked all four default JSON documents and the minimum dataset counts; the generated PNG header and dimensions were checked.
-- `git diff --check` passed after source changes.
-- GitHub Actions run #4 (`f50b8b9`, Ubuntu 24.04, Java 21) passed compile, the 12-test JUnit suite, package, and jar plus Surefire report artifact uploads. This file playback change still needs CI verification.
-- `./mvnw.cmd -version` was attempted. Bootstrap could not resolve `archive.apache.org`; the wrapper now exits with a clear network error.
-- Java/JUnit execution remains unverified: this host is Windows, `java`/`javac`/`mvn` are absent, and both Temurin 21 and Microsoft OpenJDK 21 `winget install` attempts returned `No applicable installer found`.
-- Ubuntu runtime, Xvfb, GitHub Actions, GUI, and `.deb` are not verified from this host.
+- Dataset import works from each module screen with module-specific JSON shapes. The Settings import button only checks JSON syntax and reports that the user must load it through a module; it does not apply a cross-module bundle.
+- File and memory state playback communicate operation outcomes, but memory visualization shows remaining holes rather than a continuous physical block map.
+- Existing JSON Lines entries from earlier versions have null operation/failure fields after deserialization; new entries write operation, severity, result, and failure reason separately.
+- The dashboard reads the latest run per module after navigation, but does not live-refresh while the dashboard is open. Its comparison charts are based on the original default datasets.
+- Academic minimum checks cover the bundled JSON constraints in tests, not arbitrary custom dataset sizes or the complete semantic shape of every imported document.
+- Responsive/layout/accessibility and export chooser behavior have not had a full desktop review.
 
-## Next
+## Not implemented
 
-1. Verify compilation and the JUnit suite in GitHub Actions or on a host with a supported JDK 21 installation.
-2. Add academic minimum validation for custom datasets.
-3. Export comparison reports.
-4. Finish Ubuntu desktop packaging and validate on Ubuntu.
+- PDF export.
+- A unified settings workflow that imports, edits, validates, and applies all module datasets as one bundle.
+- Automated UI tests for playback buttons, charts, navigation, and file chooser exports.
+
+## Blocked by environment
+
+- Java, `javac`, Maven CLI, and GitHub CLI are not installed or discoverable on this Windows host. Maven wrapper distributions/dependencies are partially cached, but the wrapper's configured Maven distribution is unavailable and bootstrap cannot resolve `archive.apache.org`.
+- No current Java compile, JUnit run, JavaFX startup, Actions run inspection, `.deb` build, install, or Ubuntu desktop execution could be performed locally. The workflow is configured to perform several of these checks after push; its result must be inspected before describing this workspace as verified.
+
+## Academic data checks
+
+Bundled datasets have 16 memory holes, 15 processes (including a process larger than the largest hole), 52 page references with 4 KB pages, 48 file-system blocks and 10 file operations, and 32 requests on a 200-cylinder disk with one urgent marker. Three, four, and five frame counts are offered in the page replacement screen. Dataset rationale and traceability are in [DATASETS](DATASETS.md) and [ACADEMIC_TRACEABILITY](ACADEMIC_TRACEABILITY.md).
+
+## Verification and next steps
+
+- `git diff --check` passed for current changes before final staging.
+- Prior successful Actions evidence is run #4 for `f50b8b9`; it predates the current file playback and current workspace changes.
+- After pushing the current changes, inspect the workflow run for compile, all 19 tests, Xvfb startup, jar, `.deb`, and artifact uploads. If Actions cannot be inspected, repository owner can run `./mvnw clean compile`, `./mvnw clean test`, `./mvnw clean package`, and `./scripts/package-deb.sh` on Ubuntu 24.04 with JDK 21 and the dependencies in `scripts/ubuntu-setup.sh`.

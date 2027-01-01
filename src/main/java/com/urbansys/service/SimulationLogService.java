@@ -11,20 +11,24 @@ import java.util.*;
 
 /** Appends local structured events and exposes searchable records for the logs screen. */
 public final class SimulationLogService {
-    public record Event(String timestamp, String level, String module, String algorithm, String description, String simulationId) {}
+    public record Event(String timestamp, String level, String module, String algorithm, String description, String simulationId,
+                        String operation, String result, String failureReason) {}
     private static final Logger LOGGER = LoggerFactory.getLogger(SimulationLogService.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final Path file = Path.of(System.getProperty("user.home"), ".urbansys", "urbansys.log");
 
     public void record(String level, String module, String algorithm, String description, String simulationId) {
-        Event event = new Event(Instant.now().toString(), level, module, algorithm, description, simulationId);
+        record(level, module, algorithm, "Run simulation", description, "", simulationId);
+    }
+    public void record(String level, String module, String algorithm, String operation, String result, String failureReason, String simulationId) {
+        Event event = new Event(Instant.now().toString(), level, module, algorithm, result, simulationId, operation, result, failureReason);
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, mapper.writeValueAsString(event) + System.lineSeparator(), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (Exception e) { LOGGER.error("Unable to persist simulation log", e); }
-        if ("ERROR".equalsIgnoreCase(level)) LOGGER.error("{} {} {}", module, algorithm, description);
-        else if ("WARN".equalsIgnoreCase(level)) LOGGER.warn("{} {} {}", module, algorithm, description);
-        else LOGGER.info("{} {} {}", module, algorithm, description);
+        if ("ERROR".equalsIgnoreCase(level)) LOGGER.error("{} {} {}", module, algorithm, result);
+        else if ("WARN".equalsIgnoreCase(level)) LOGGER.warn("{} {} {}", module, algorithm, result);
+        else LOGGER.info("{} {} {}", module, algorithm, result);
     }
     public List<Event> read() {
         if (!Files.exists(file)) return List.of();

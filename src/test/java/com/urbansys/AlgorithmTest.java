@@ -19,6 +19,13 @@ class AlgorithmTest {
         var result = new MemoryEngine().run(List.of(300, 200, 100), List.of(new Process("a", "A", 180), new Process("b", "B", 90)), "Best Fit");
         assertEquals(30, result.externalFragmentationMb()); assertEquals(45.0, result.utilizationPercent(), 0.001);
     }
+    @Test void memorySnapshotsAreImmutableAndFragmentationUsesResidualHoles() {
+        var result = new MemoryEngine().run(List.of(100, 80), List.of(new Process("p1", "One", 60)), "First Fit");
+        assertEquals(List.of(40, 80), result.steps().getFirst().holesAfter());
+        assertEquals(40, result.largestHoleMb()); assertEquals(40, result.externalFragmentationMb());
+        assertThrows(UnsupportedOperationException.class, () -> result.steps().getFirst().holesAfter().add(1));
+        assertThrows(UnsupportedOperationException.class, () -> result.waiting().add("bad"));
+    }
     @Test void worstFitChoosesLargestHoleAndRejectsInvalidStrategy() {
         var engine = new MemoryEngine(); var result = engine.run(List.of(300, 200, 100), List.of(new Process("a", "A", 180), new Process("b", "B", 90)), "Worst Fit");
         assertEquals(210, result.externalFragmentationMb()); assertThrows(IllegalArgumentException.class, () -> engine.run(List.of(1), List.of(new Process("x","X",1)), "unknown"));
@@ -39,6 +46,21 @@ class AlgorithmTest {
         assertThrows(IllegalArgumentException.class, () -> engine.run(List.of(1), 0, "FIFO"));
         assertThrows(IllegalArgumentException.class, () -> engine.run(List.of(1,2), 1, "unknown"));
     }
+    @Test void pagingSnapshotsAndCountersMatchRepeatedReferences() {
+        var result = new PagingEngine().run(List.of(1, 2, 1, 3), 2, "LRU");
+        assertEquals(1, result.hits()); assertEquals(3, result.faults()); assertEquals(0.25, result.hitRatio());
+        assertEquals(List.of(1, 2), result.states().get(1));
+        assertThrows(UnsupportedOperationException.class, () -> result.states().getFirst().add(99));
+    }
+    @Test void allNineRequiredPageAlgorithmFrameCombinationsProduceCompleteHistory() {
+        var engine = new PagingEngine(); var refs = List.of(1, 2, 3, 1, 4, 2, 5, 1, 3, 6);
+        for (String algorithm : List.of("FIFO", "LRU", "Optimal")) for (int frames : List.of(3, 4, 5)) {
+            var result = engine.run(refs, frames, algorithm);
+            assertEquals(refs.size(), result.hits() + result.faults());
+            assertEquals(refs.size(), result.states().size());
+            assertEquals(frames, result.frames());
+        }
+    }
 
     @Test void contiguousAllocationAndAtomicAppendFailure() {
         var result = new FileSystemEngine().run(32, List.of(new FileOperation("create","first",2), new FileOperation("create","blocker",1), new FileOperation("append","first",1)), "contiguous");
@@ -57,6 +79,14 @@ class AlgorithmTest {
         var result = engine.run(32, List.of(new FileOperation("create","../bad",2), new FileOperation("read","missing",0)), "contiguous");
         assertTrue(result.directory().isEmpty()); assertEquals(32, result.freeBlocks()); assertTrue(result.outcomes().stream().allMatch(x -> x.startsWith("Failed")));
     }
+    @Test void fileHistoryCollectionsAreImmutableAndMatchFinalState() {
+        var result = new FileSystemEngine().run(32, List.of(new FileOperation("create", "safe", 2), new FileOperation("delete", "safe", 0)), "indexed");
+        assertTrue(result.directory().isEmpty()); assertEquals(32, result.freeBlocks());
+        assertEquals(3, result.steps().getFirst().blocks().size());
+        assertEquals(0, result.steps().getLast().blocks().size());
+        assertThrows(UnsupportedOperationException.class, () -> result.steps().getFirst().blocks().clear());
+        assertThrows(UnsupportedOperationException.class, () -> result.steps().getFirst().bitVector().set(0, true));
+    }
 
     @Test void allDiskAlgorithmsHaveExpectedMovementAndUrgency() {
         var requests = List.of(new Request(10,false), new Request(70,true)); var engine = new DiskEngine();
@@ -69,6 +99,12 @@ class AlgorithmTest {
         var result = engine.run(200,50,-1,requests,"FCFS"); assertEquals(2,result.urgentPosition()); assertEquals(0,result.movementBeforeUrgent());
         assertEquals(0,engine.run(200,50,1,List.of(),"SCAN").totalMovement());
         assertThrows(IllegalArgumentException.class, () -> engine.run(199,50,1,List.of(),"FCFS"));
+    }
+    @Test void diskDuplicateCylinderRequestsRemainDistinctAndPathIsImmutable() {
+        var result = new DiskEngine().run(200, 50, 1, List.of(new Request(50, false), new Request(50, true)), "FCFS");
+        assertEquals(2, result.requestCount()); assertEquals(List.of(50, 50, 50), result.order());
+        assertEquals(2, result.urgentPosition()); assertEquals(0, result.movementBeforeUrgent());
+        assertThrows(UnsupportedOperationException.class, () -> result.order().add(60));
     }
     @Test void scanAndCircularScanCountDownwardBoundaryAndWrap() {
         var requests=List.of(new Request(20,false),new Request(180,false));var engine=new DiskEngine();
