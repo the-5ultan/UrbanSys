@@ -1,11 +1,11 @@
 # Development status
 
-Updated 2026-12-30. Status is separated by source implementation and execution evidence. Current workspace changes are not yet compiled or tested.
+Updated 2026-12-30. Status is separated by source implementation and execution evidence. Commit `f0bc1fb` compiled in Actions; its test step failed. A follow-up test expectation correction is unverified.
 
 ## Implemented and verified
 
 - The original `f50b8b9` source state compiled, passed its 12 JUnit methods, packaged, and uploaded jar plus Surefire reports in Ubuntu 24.04 / Java 21 Actions run #4.
-- Prior commits through `91894d1` are pushed to `origin/main`; no CI result after that commit has been verified in this session.
+- Commit `91894d1` passed Ubuntu Java 21 Actions run #5.
 - The project has all 14 algorithm implementations, original datasets, and a JavaFX module shell. Prior CI verified the implementation at its then-current commit, not the changes in this workspace.
 
 ## Implemented but unverified
@@ -23,6 +23,7 @@ Updated 2026-12-30. Status is separated by source implementation and execution e
 - File and memory state playback communicate operation outcomes, but memory visualization shows remaining holes rather than a continuous physical block map.
 - Existing JSON Lines entries from earlier versions have null operation/failure fields after deserialization; new entries write operation, severity, result, and failure reason separately.
 - The dashboard reads the latest run per module after navigation, but does not live-refresh while the dashboard is open. Its comparison charts are based on the original default datasets.
+- Actions run #6 for `f0bc1fb` passed compile and failed in the test step. Source review found a new memory snapshot assertion expected 40 MB as the largest remaining hole although the inputs leave an 80 MB hole; this follow-up corrects the expected value. A rerun is required to confirm all tests.
 - Academic minimum checks cover the bundled JSON constraints in tests, not arbitrary custom dataset sizes or the complete semantic shape of every imported document.
 - Responsive/layout/accessibility and export chooser behavior have not had a full desktop review.
 
@@ -44,5 +45,4 @@ Bundled datasets have 16 memory holes, 15 processes (including a process larger 
 ## Verification and next steps
 
 - `git diff --check` passed for current changes before final staging.
-- Prior successful Actions evidence is run #4 for `f50b8b9`; it predates the current file playback and current workspace changes.
-- After pushing the current changes, inspect the workflow run for compile, all 19 tests, Xvfb startup, jar, `.deb`, and artifact uploads. If Actions cannot be inspected, repository owner can run `./mvnw clean compile`, `./mvnw clean test`, `./mvnw clean package`, and `./scripts/package-deb.sh` on Ubuntu 24.04 with JDK 21 and the dependencies in `scripts/ubuntu-setup.sh`.
+- Successful full-build evidence remains run #4 for `f50b8b9`; run #6 (`f0bc1fb`) stopped at tests before Xvfb/package steps. After pushing the correction, inspect the next run for compile, all 19 tests, Xvfb startup, jar, `.deb`, and artifact uploads. If Actions cannot be inspected, repository owner can run `./mvnw clean compile`, `./mvnw clean test`, `./mvnw package`, and `./scripts/package-deb.sh` on Ubuntu 24.04 with JDK 21 and the dependencies in `scripts/ubuntu-setup.sh`.

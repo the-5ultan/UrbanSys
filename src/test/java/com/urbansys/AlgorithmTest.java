@@ -22,7 +22,7 @@ class AlgorithmTest {
     @Test void memorySnapshotsAreImmutableAndFragmentationUsesResidualHoles() {
         var result = new MemoryEngine().run(List.of(100, 80), List.of(new Process("p1", "One", 60)), "First Fit");
         assertEquals(List.of(40, 80), result.steps().getFirst().holesAfter());
-        assertEquals(40, result.largestHoleMb()); assertEquals(40, result.externalFragmentationMb());
+        assertEquals(80, result.largestHoleMb()); assertEquals(40, result.externalFragmentationMb());
         assertThrows(UnsupportedOperationException.class, () -> result.steps().getFirst().holesAfter().add(1));
         assertThrows(UnsupportedOperationException.class, () -> result.waiting().add("bad"));
     }
